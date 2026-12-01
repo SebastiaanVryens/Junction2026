@@ -157,3 +157,9 @@ SSH is key-only (`PasswordAuthentication no`, `PermitRootLogin prohibit-password
 **Decision (team):** the paper edition runs as a GitHub Actions job every 15 minutes and is served by GitHub Pages at thepuppetpost.tech; the VPS (paid until 13 Dec) is no longer needed.
 **Why:** free for a public repository, with no charge per deploy. Netlify was considered and rejected: its free plan allows about 20 production deploys a month; the paper needs about 2,900.
 **How:** `.github/workflows/paper.yml` runs `python -m factslens.paper --once` with the NVIDIA key from a repository secret and publishes `data/paper/site`. The stories and the built pages are carried between runs in the Actions cache (so stories are now kept 3 days, not 7); the first run starts from a copy of the VPS paper. The public propaganda lists are fetched once a week.
+
+## 1 Dec: the Pages deploy gets its own job and one retry
+
+**Decision:** `paper.yml` builds in one job and deploys in a second (`needs: paper`), as GitHub's Pages template does; a failed deploy is tried once more after a minute.
+**Why:** 5 of the first 20 runs (24 Nov – 1 Dec) failed in the deploy step alone: four times GitHub could not yet find the artifact uploaded a second earlier ("No artifacts named github-pages"), once the Pages API answered 500. The build, the cache and the upload had all worked; the site just stayed on the previous run's pages until the next run.
+**Also found:** the schedule asks for a run every 15 minutes, but GitHub started only 20 runs in those 7 days, one every 4 to 9 hours. **Decision (team):** about 3 updates a day is enough, so the paper keeps GitHub's own schedule and gets no outside trigger.

@@ -1,5 +1,6 @@
-# The paper edition on GitHub Pages: every 15 minutes one round of comparisons with NVIDIA Nemotron,
+# The paper edition on GitHub Pages: each run does one round of comparisons with NVIDIA Nemotron,
 # then the pages are rebuilt and published at https://thepuppetpost.tech/ (Settings > Pages).
+# The cron asks for every 15 minutes; GitHub actually starts about 3 runs a day, which is enough.
 # Needs the repository secret NVIDIA_API_KEYS. The stories and the built pages are carried from run
 # to run in the Actions cache; the very first run starts from the paper the VPS published.
 name: Paper edition
@@ -23,9 +24,6 @@ jobs:
   paper:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -75,5 +73,25 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: data/paper/site
+
+  # The deploy runs in its own job, as in GitHub's Pages template. Straight after the upload GitHub
+  # sometimes can't find the artifact yet ("No artifacts named github-pages were found"), and now and
+  # then the Pages API answers 500; one more try after a minute covers both. A failed deploy loses
+  # nothing: the stories are already in the cache, and the next run publishes them.
+  deploy:
+    needs: paper
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url || steps.retry.outputs.page_url }}
+    steps:
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Wait a minute before the second try
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+      - id: retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
